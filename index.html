@@ -1451,10 +1451,16 @@ document.getElementById('newHabitName').addEventListener('keydown',e=>{
 });
 
 document.getElementById('exportBtn').onclick=()=>{
- const payload={app:'My Habit',version:7,habits,records:data,memos};
+ const now=new Date();
+ const pad=n=>String(n).padStart(2,'0');
+ const stamp=`${now.getFullYear()}${pad(now.getMonth()+1)}${pad(now.getDate())}${pad(now.getHours())}${pad(now.getMinutes())}`;
+ const payload={app:'My Habit',version:7,exportedAt:now.toISOString(),habits,records:data,memos};
  const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});
  const url=URL.createObjectURL(blob);
- const a=document.createElement('a');a.href=url;a.download='my-habit-backup.json';a.click();
+ const a=document.createElement('a');
+ a.href=url;
+ a.download=`my-habit-backup-${stamp}.json`;
+ a.click();
  URL.revokeObjectURL(url);
  toast('백업 파일을 저장했어요.');
 };
