@@ -211,6 +211,9 @@ button,input,select,textarea{font-family:inherit}
 
 .tools{display:flex;gap:8px;flex-wrap:wrap}
 .tools button{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:9px 12px;font-size:12px;color:#495057;cursor:pointer}
+.app-version-row{display:flex;align-items:center;justify-content:space-between;font-size:14px;color:var(--ink);padding:2px 2px 6px}
+.app-version-row strong{font-size:14px;font-weight:750}
+.app-version-row span.version-num{font-size:11.5px;color:var(--muted);font-weight:400}
 input[type=file]{display:none}
 .empty-msg{text-align:center;color:var(--muted);font-size:12px;padding:18px 0}
 
@@ -379,9 +382,18 @@ input[type=file]{display:none}
     <small>기기 변경 · 브라우저 초기화 대비</small>
    </div>
    <div class="tools">
-    <button id="exportBtn">기록 내보내기</button>
-    <button id="importBtn">기록 가져오기</button>
+    <button type="button" id="exportBtn">기록 내보내기</button>
+    <button type="button" id="importBtn">기록 가져오기</button>
     <input id="importFile" type="file" accept="application/json">
+   </div>
+  </div>
+
+  <hr class="divider">
+
+  <div class="block">
+   <div class="app-version-row">
+    <strong>앱 버전</strong>
+    <span class="version-num">1.0 (2026.12.22)</span>
    </div>
   </div>
  </main>
@@ -1335,8 +1347,7 @@ function renderManageList(){
   del.setAttribute('aria-label','삭제');
   del.innerHTML=`<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>`;
   del.onclick=()=>{
-   if(confirm(`‘${h.name}’ 항목을 삭제할까요?
-(과거 기록은 유지됩니다.)`)){
+   if(confirm(`‘${h.name}’ 항목을 삭제할까요?\n(과거 기록은 유지됩니다.)`)){
     if(activeDetailHabitId===h.id)activeDetailHabitId=null;
     habits.splice(idx,1);saveHabits();renderAll();toast('항목을 삭제했어요.');
    }
@@ -1450,36 +1461,45 @@ document.getElementById('newHabitName').addEventListener('keydown',e=>{
  if(e.key==='Enter')addNewHabit();
 });
 
-document.getElementById('exportBtn').onclick=()=>{
- const now=new Date();
- const pad=n=>String(n).padStart(2,'0');
- const stamp=`${now.getFullYear()}${pad(now.getMonth()+1)}${pad(now.getDate())}${pad(now.getHours())}${pad(now.getMinutes())}`;
- const payload={app:'My Habit',version:7,exportedAt:now.toISOString(),habits,records:data,memos};
- const jsonStr=JSON.stringify(payload,null,2);
+async function downloadFile(filename,content,mime){
+ const blob=new Blob([content],{type:mime});
+ const url=URL.createObjectURL(blob);
  const a=document.createElement('a');
- a.href='data:application/json;charset=utf-8,'+encodeURIComponent(jsonStr);
- a.download=`my-habit-backup-${stamp}.json`;
+ a.href=url;
+ a.download=filename;
  document.body.appendChild(a);
  a.click();
  a.remove();
- toast('백업 파일을 저장했어요.');
+ setTimeout(()=>URL.revokeObjectURL(url),1500);
+ return true;
+}
+
+document.getElementById('exportBtn').onclick=async()=>{
+ const now=new Date();
+ const payload={app:'My Habit',version:7,exportedAt:now.toISOString(),habits,records:data,memos};
+ if(await downloadFile(`my-habit-${keyDate(now)}.json`,JSON.stringify(payload,null,2),'application/octet-stream')){
+  toast('백업 파일을 저장했어요.');
+ }
 };
 
 document.getElementById('importBtn').onclick=()=>document.getElementById('importFile').click();
 document.getElementById('importFile').onchange=async e=>{
- const f=e.target.files[0];if(!f)return;
+ const f=e.target.files[0];
+ if(!f)return;
  try{
   const parsed=JSON.parse(await f.text());
   const incoming=parsed.records||parsed;
-  if(!incoming||typeof incoming!=='object')throw 0;
+  if(!incoming||typeof incoming!=='object')throw new Error('INVALID_BACKUP');
   if(confirm('가져온 기록으로 현재 기록을 교체할까요?')){
    data=incoming;
    if(Array.isArray(parsed.habits)&&parsed.habits.length)habits=normalizeHabits(parsed.habits);
    if(parsed.memos&&typeof parsed.memos==='object')memos=parsed.memos;
    saveHabits();saveData();saveMemos();renderAll();
-   toast('기록을 가져왔어요.');
+   toast('백업을 가져왔어요.');
   }
- }catch(err){alert('백업 파일을 읽지 못했어요. 올바른 파일인지 확인해 주세요.')}
+ }catch(err){
+  toast('올바른 백업 파일이 아니에요.');
+ }
  e.target.value='';
 };
 
